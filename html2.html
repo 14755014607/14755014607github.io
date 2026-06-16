@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>安徽中药10关闯关赛</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: "Microsoft YaHei", sans-serif; 
+            background: #e6f7ff;
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 10px;
+            min-height: 100vh;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #0d47a1;
+        }
+        .header h1 { font-size: 22px; margin-bottom: 8px; }
+        .header p { font-size: 13px; color: #555; }
+        
+        .game-area {
+            width: 100%;
+            max-width: 400px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            padding: 20px;
+            text-align: center;
+            border: 2px solid #b3e5fc;
+        }
+        .progress { font-size: 14px; color: #0d47a1; margin-bottom: 15px; font-weight: bold; }
+        .question { font-size: 17px; margin-bottom: 20px; color: #155724; line-height: 1.5; }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        .option {
+            padding: 14px;
+            background: #e3f2fd;
+            border: 2px solid #90caf9;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 15px;
+            text-align: left;
+        }
+        .option:hover { background: #42a5f5; color: white; transform: translateY(-2px); }
+        .option.correct { background: #66bb6a !important; color: white !important; border-color: #66bb6a !important;}
+        .option.wrong { background: #ef5350 !important; color: white !important; border-color: #ef5350 !important;}
+        
+        /* 弹窗样式 */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; width: 90%; max-width: 350px; border-radius: 15px; padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .herb-name { font-size: 20px; color: #8b0000; margin-bottom: 10px; text-align: center; font-weight: bold;}
+        .herb-detail { font-size: 14px; line-height: 1.6; color: #333; text-align: left; white-space: pre-line;}
+        
+        /* 通用按钮样式 */
+        .btn { 
+            margin-top: 15px; padding: 12px 24px; background: #0d47a1; color: white;
+            border: none; border-radius: 8px; font-size: 16px; cursor: pointer; width: 100%; 
+        }
+        .btn:hover { background: #1565c0; }
+
+        /* 结算页面样式 */
+        .end-screen { display: none; text-align: center; padding: 20px 0; }
+        .trophy { font-size: 60px; margin-bottom: 15px; }
+        .score-display { font-size: 24px; color: #0d47a1; font-weight: bold; margin-bottom: 10px; }
+        .comment { font-size: 16px; color: #555; line-height: 1.5; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏆 安徽中药10关闯关赛</h1>
+        <p>科创兴皖 · 科普育人 | 传承新安医学</p>
+    </div>
+
+    <div class="game-area">
+        <!-- 答题区 -->
+        <div id="quizArea">
+            <div class="progress" id="progress">第 1 关 / 共 10 关</div>
+            <div class="question" id="questionText"></div>
+            <div class="options" id="optionsContainer"></div>
+        </div>
+
+        <!-- 闯关完成结算区 -->
+        <div id="endArea" class="end-screen">
+            <div class="trophy">🎉</div>
+            <div class="score-display" id="finalScore"></div>
+            <div class="comment" id="finalComment"></div>
+            <button class="btn" onclick="resetGame()">重新挑战</button>
+        </div>
+    </div>
+
+    <!-- 知识点弹窗 -->
+    <div class="modal" id="knowledgeModal">
+        <div class="modal-content">
+            <div class="herb-name" id="modalTitle"></div>
+            <div class="herb-detail" id="modalContent"></div>
+            <button class="btn" onclick="closeModal()">继续闯关</button>
+        </div>
+    </div>
+
+    <script>
+        // 10道关卡数据
+        const questions = [
+            { q: "【第1关】被誉为“中华九大仙草”之首，产自安徽霍山的珍稀药材是？", o: ["人参", "霍山石斛", "灵芝", "天麻"], a: 1, info: "【霍山石斛】\n🌱 产地：安徽霍山（大别山区）。\n💊 功效：益胃生津，滋阴清热。\n🔬 科普点：其多糖含量极高，具有增强免疫力、抗衰老的作用。" },
+            { q: "【第2关】安徽亳州是“中华药都”，以下哪种菊花是亳州的道地药材？", o: ["杭菊", "贡菊", "亳菊", "怀菊"], a: 2, info: "【亳菊】\n🌼 产地：安徽亳州。\n🍵 特点：花瓣较松，色白微黄。\n💡 作用：疏风散热，平肝明目。" },
+            { q: "【第3关】被称为“花中金镶玉”，主产于安徽歙县（徽州）的药材是？", o: ["牡丹皮", "白芍", "茯苓", "菊花"], a: 0, info: "【牡丹皮（徽丹皮）】\n📍 产地：安徽铜陵、南陵及徽州地区。\n🌿 特征：外皮灰褐色，内皮棕色，有亮银星。\n🔥 功效：清热凉血，活血化瘀。" },
+            { q: "【第4关】安徽滁州著名的道地药材，具有舒筋活络功效的是？", o: ["山茱萸", "滁菊", "枸杞", "薄荷"], a: 1, info: "【滁菊】\n🌾 产地：安徽滁州。\n💎 地位：四大名菊之一。\n👁️ 侧重：偏于平肝明目，对眼科疾病有较好疗效。" },
+            { q: "【第5关】以下哪种药材被称为“百草之王”，在安徽也有广泛种植？", o: ["石斛", "西洋参", "三七", "人参"], a: 3, info: "【人参】\n👑 称号：百草之王。\n⚡ 作用：大补元气，复脉固脱。安徽岳西等地也有优质人参种植。" },
+            { q: "【第6关】产自安徽六安，具有利尿渗湿功效的菌类药材是？", o: ["灵芝", "茯苓", "猪苓", "冬虫夏草"], a: 1, info: "【茯苓】\n🍄 产地：安徽六安、金寨等地。\n💧 功效：利水渗湿，健脾，宁心。\n🍳 生活：常用于煲汤，是药食同源的代表。" },
+            { q: "【第7关】安徽宣城著名的“木瓜”，与我们平时吃的水果木瓜不同，它的学名是？", o: ["番木瓜", "宣木瓜", "海棠", "沙果"], a: 1, info: "【宣木瓜】\n🍐 产地：安徽宣城。\n🦶 功效：舒筋活络，和胃化湿。常用于治疗风湿痹痛。" },
+            { q: "【第8关】以下哪种药材是安徽“四大名药”之一，具有养血调经功效？", o: ["丹皮", "白芍", "菊花", "石斛"], a: 1, info: "【白芍】\n❤️ 功效：养血调经，敛阴止汗，柔肝止痛。\n🔪 鉴别：断面呈角质样，有明显的“菊花心”。" },
+            { q: "【第9关】产自安徽铜陵凤凰山，被称为“凤丹”的药材是？", o: ["丹参", "牡丹皮", "丹皮", "丹砂"], a: 2, info: "【凤丹（丹皮）】\n🐉 产地：安徽铜陵凤凰山。\n🏆 荣誉：国家地理标志产品。\n🔬 特点：根皮入药，质地脆，易折断，香气浓郁。" },
+            { q: "【第10关】以下哪种药材在安徽亳州产量最大，被称为“药中茅台”？", o: ["白术", "白芷", "白芍", "白及"], a: 2, info: "【白芍】\n💰 称号：在药材市场有“药中茅台”之称。\n📦 产量：亳州白芍产量占全国市场的很大份额。" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0; // 记录答对题数
+
+        // 显示当前题目
+        function showQuestion() {
+            const q = questions[currentQuestionIndex];
+            document.getElementById('progress').textContent = `第 ${currentQuestionIndex + 1} 关 / 共 10 关`;
+            document.getElementById('questionText').textContent = q.q;
+            const optionsContainer = document.getElementById('optionsContainer');
+            optionsContainer.innerHTML = '';
+            
+            q.o.forEach((option, index) => {
+                const btn = document.createElement('div');
+                btn.className = 'option';
+                btn.textContent = option;
+                btn.onclick = () => checkAnswer(index, btn, q);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // 检查答案并弹出知识点
+        function checkAnswer(selectedIndex, element, question) {
+            const allOptions = document.querySelectorAll('.option');
+            allOptions.forEach(opt => opt.style.pointerEvents = 'none');
+            
+            const isCorrect = selectedIndex === question.a;
+            if (isCorrect) {
+                element.classList.add('correct');
+                score++; // 答对加分
+            } else {
+                element.classList.add('wrong');
+                allOptions[question.a].classList.add('correct');
+            }
+            showModal(question);
+        }
+
+        // 显示知识点弹窗
+        function showModal(question) {
+            const modal = document.getElementById('knowledgeModal');
+            document.getElementById('modalTitle').textContent = question.o[question.a];
+            document.getElementById('modalContent').textContent = question.info;
+            modal.style.display = 'flex';
+        }
+
+        // 关闭弹窗，进入下一关或结算
+        function closeModal() {
+            document.getElementById('knowledgeModal').style.display = 'none';
+            currentQuestionIndex++;
+            
+            if (currentQuestionIndex >= questions.length) {
+                showEndScreen(); // 10关结束，展示结算页
+            } else {
+                showQuestion();
+            }
+        }
+
+        // 展示闯关完成结算页
+        function showEndScreen() {
+            document.getElementById('quizArea').style.display = 'none';
+            const endArea = document.getElementById('endArea');
+            endArea.style.display = 'block';
+            
+            document.getElementById('finalScore').textContent = `你答对了 ${score} / 10 题！`;
+            
+            // 根据分数给出不同评价
+            let comment = "";
+            if (score === 10) {
+                comment = "🌟 完美通关！你是当之无愧的‘皖药科普大师’！\n快把这份荣誉分享给朋友吧！";
+            } else if (score >= 6) {
+                comment = "👍 表现不错！你对安徽道地药材已有相当了解。\n继续学习，向满分冲刺吧！";
+            } else {
+                comment = "💪 科普之路任重道远！\n回顾一下刚才的知识点，下次一定能取得更好的成绩！";
+            }
+            document.getElementById('finalComment').textContent = comment;
+        }
+
+        // 重置游戏
+        function resetGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            document.getElementById('endArea').style.display = 'none';
+            document.getElementById('quizArea').style.display = 'block';
+            showQuestion();
+        }
+
+        // 页面加载后开始游戏
+        window.onload = showQuestion;
+    </script>
+</body>
+</html>
